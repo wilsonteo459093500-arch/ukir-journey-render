@@ -1,0 +1,41 @@
+# 算 360：journey 网站（riccionereka-journey）排好队以后叫这个流程开工。
+# 这个仓库是公开的（用户 2026-11-27 选：公开仓库的机器不限分钟、4 核），纪录谁都看得到 →
+# worker.py 只印「第几个房间、第几个面、几秒」，客户的档案只在这台机器的暂存资料夹，做完就删。
+name: 算 360
+
+on:
+  workflow_dispatch:
+    inputs:
+      api:
+        description: 'journey 网站（正式版 / 预览版），做完回报给它'
+        required: true
+        default: 'https://riccionereka-journey.vercel.app'
+
+permissions:
+  contents: read
+  id-token: write # 跟 GitHub 要「我是这个仓库 main 分支的 render.yml」证件，journey 网站认这张（没有钥匙）
+
+# 同一时间只跑一台；后来叫的排在后面（一台会把排队的全部做完，排在后面的领不到就收工）
+concurrency:
+  group: render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Blender 要的系统套件
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libgl1 libegl1 > /dev/null
+      - name: 装 Blender（bpy）
+        run: pip install -q -r requirements.txt
+      - name: 算
+        env:
+          API: ${{ inputs.api }}
+        run: python3 worker.py "$API"
